@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>智慧路灯 MQTT 数据上报与云端命令下发 · 操作指南</title>
+<style>
+  :root{
+    --bg:#f7f8fa; --card:#ffffff; --ink:#1f2329; --sub:#646a73; --line:#e5e6eb;
+    --brand:#1664ff; --brand-soft:#eaf1ff; --ok:#0f9d58; --ok-soft:#e8f7ee;
+    --warn:#d46b08; --warn-soft:#fff4e5; --code:#0e1117; --codeink:#e6edf3;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    font-size:15px;line-height:1.75}
+  .wrap{max-width:980px;margin:0 auto;padding:32px 24px 80px}
+  header{background:linear-gradient(135deg,#1664ff,#6f4cff);color:#fff;border-radius:16px;padding:34px 38px;box-shadow:0 8px 28px rgba(22,100,255,.18)}
+  header h1{margin:0 0 8px;font-size:27px;letter-spacing:.3px}
+  header p{margin:0;opacity:.92;font-size:14.5px}
+  header .meta{margin-top:16px;display:flex;flex-wrap:wrap;gap:8px}
+  header .meta span{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.25);padding:4px 11px;border-radius:20px;font-size:12.5px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px 28px;margin-top:18px;box-shadow:0 2px 10px rgba(0,0,0,.03)}
+  h2{font-size:19px;margin:0 0 14px;padding-left:12px;border-left:4px solid var(--brand)}
+  h3{font-size:15.5px;margin:20px 0 8px;color:#2b3038}
+  p{margin:8px 0}
+  .muted{color:var(--sub);font-size:13.5px}
+  .step{display:flex;gap:14px;align-items:flex-start;margin:16px 0}
+  .num{flex:0 0 30px;height:30px;border-radius:50%;background:var(--brand);color:#fff;font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:center;margin-top:1px}
+  .step-body{flex:1;min-width:0}
+  .step-body b{font-size:15px}
+  pre{background:var(--code);color:var(--codeink);border-radius:10px;padding:15px 18px;overflow:auto;font-size:13px;line-height:1.6;margin:10px 0}
+  pre .k{color:#79c0ff} pre .s{color:#a5d6ff} pre .c{color:#8b949e}
+  code{font-family:"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+  :not(pre)>code{background:#f2f3f5;color:#d4380d;padding:1px 6px;border-radius:4px;font-size:13px}
+  table{width:100%;border-collapse:collapse;margin:12px 0;font-size:13.5px}
+  th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:#f5f7fa;font-weight:600;color:#2b3038}
+  .tag{display:inline-block;padding:1px 8px;border-radius:5px;font-size:12px;font-weight:600}
+  .tag-up{background:var(--brand-soft);color:var(--brand)}
+  .tag-down{background:var(--ok-soft);color:var(--ok)}
+  .note{background:var(--brand-soft);border-left:4px solid var(--brand);padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0;font-size:13.5px}
+  .warn{background:var(--warn-soft);border-left:4px solid var(--warn);padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0;font-size:13.5px}
+  .flow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;justify-content:center;margin:8px 0 4px}
+  .flow .node{background:#fff;border:1px solid #c9d6ff;border-radius:10px;padding:9px 13px;font-size:13px;text-align:center;min-width:104px;box-shadow:0 1px 4px rgba(0,0,0,.04)}
+  .flow .node b{display:block;color:var(--brand);font-size:12px;margin-bottom:2px}
+  .flow .arw{color:#8a94a6;font-size:17px}
+  ul,ol{margin:8px 0;padding-left:22px}
+  li{margin:4px 0}
+  .qa{border-top:1px dashed var(--line);padding-top:12px;margin-top:14px}
+  .qa b{color:#2b3038}
+  footer{text-align:center;color:var(--sub);font-size:12.5px;margin-top:30px}
+  @media print{body{background:#fff}.card{box-shadow:none;break-inside:avoid}header{box-shadow:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>智慧路灯 MQTT 数据上报与云端命令下发</h1>
+  <p>基于华为云设备接入 IoTDA · 使用 MQTT.fx 模拟器完成「设备上线 → 光照数据上报 → 云端开关灯命令下发与响应」</p>
+  <div class="meta">
+    <span>参考文档：IoTDA 快速入门 iot_05_00121</span>
+    <span>协议：MQTT / MQTTS</span>
+    <span>认证：一机一密（密钥）</span>
+    <span>端口：8883（TLS）</span>
+  </div>
+</header>
+
+<div class="card">
+  <h2>一、场景说明与整体流程</h2>
+  <p>以“智慧路灯”为示例，用 MQTT.fx 模拟一台路灯设备，实现三个场景：<b>连接到 IoTDA 平台</b>、<b>上报光照强度</b>、<b>接收并执行云端下发的开/关灯命令</b>。</p>
+  <div class="flow">
+    <div class="node"><b>①</b>创建产品<br>StreetLamp</div><span class="arw">→</span>
+    <div class="node"><b>②</b>定义产品模型<br>2 个服务</div><span class="arw">→</span>
+    <div class="node"><b>③</b>注册设备<br>得 ID/密钥</div><span class="arw">→</span>
+    <div class="node"><b>④</b>MQTT.fx<br>鉴权上线</div>
+  </div>
+  <div class="flow" style="margin-top:10px">
+    <div class="node"><b>⑤</b>Publish<br>上报光照</div><span class="arw">→</span>
+    <div class="node"><b>⑥</b>控制台<br>下发命令</div><span class="arw">→</span>
+    <div class="node"><b>⑦</b>Subscribe<br>收到命令</div><span class="arw">→</span>
+    <div class="node"><b>⑧</b>Publish<br>回命令响应</div>
+  </div>
+  <div class="note">💡 第 ⑧ 步是官方快速入门里"MQTT.fx 不会自动回复"的坑：同步命令必须设备侧回响应，否则控制台会提示 <b>命令请求超时</b>。本文档补全了这一步。</div>
+</div>
+
+<div class="card">
+  <h2>二、前提条件</h2>
+  <ul>
+    <li>已注册华为云账号并完成<b>实名认证</b>（未实名无法使用设备接入功能）。</li>
+    <li>已开通<b>设备接入 IoTDA</b> 服务，并创建/选择了一个实例（标准版或企业版均可）。</li>
+    <li>已下载并安装 <b>MQTT.fx</b> 工具（默认 64 位，32 位系统需下载对应版本）。</li>
+    <li>准备好文档中的三个占位符，后续全部替换成真实值：
+      <pre><span class="c">// 下文用 {device_id} 表示设备ID，用 {request_id} 表示命令请求ID</span></pre>
+    </li>
+  </ul>
+</div>
+
+<div class="card">
+  <h2>三、控制台准备：产品与设备</h2>
+
+  <div class="step"><div class="num">1</div><div class="step-body">
+    <b>创建产品</b>
+    <p>进入 IoTDA 控制台 → 选择实例 → 左侧「产品」→「创建产品」。</p>
+    <ul>
+      <li>协议类型：<code>MQTT</code></li>
+      <li>设备类型：自定义 <code>StreetLamp</code></li>
+      <li>其余按页面提示填写，单击「确定」。</li>
+    </ul>
+  </div></div>
+
+  <div class="step"><div class="num">2</div><div class="step-body">
+    <b>开发产品模型（定义服务、属性、命令）</b>
+    <p>进入刚建的产品 →「基本信息」→「自定义模型」，添加两个服务：</p>
+    <h3>服务一：BasicData（上报数据）</h3>
+    <table>
+      <tr><th>项目</th><th>填写值</th></tr>
+      <tr><td>服务 ID / 服务类型</td><td><code>BasicData</code></td></tr>
+      <tr><td>服务描述</td><td>路灯上报的环境光强度</td></tr>
+      <tr><td>新增属性</td><td><code>luminance</code>（光照强度），类型 <code>int</code>，取值范围 0~65535</td></tr>
+    </table>
+    <h3>服务二：LightControl（下行控制）</h3>
+    <table>
+      <tr><th>项目</th><th>填写值</th></tr>
+      <tr><td>服务 ID / 服务类型</td><td><code>LightControl</code></td></tr>
+      <tr><td>服务描述</td><td>路灯开关控制</td></tr>
+      <tr><td>新增命令</td><td><code>Switch</code></td></tr>
+      <tr><td>命令下发参数</td><td><code>value</code>，类型 <code>string</code>，枚举 <code>ON</code> / <code>OFF</code></td></tr>
+    </table>
+    <div class="warn">⚠ 服务 ID、属性名、命令名、参数名<b>必须与报文完全一致</b>，否则平台会解析失败或上报的数据不显示。</div>
+  </div></div>
+
+  <div class="step"><div class="num">3</div><div class="step-body">
+    <b>注册设备</b>
+    <p>左侧「设备 > 所有设备」→「注册设备」：</p>
+    <ul>
+      <li>所属资源空间：与产品保持一致；</li>
+      <li>所属产品：选择 <code>StreetLamp</code>；</li>
+      <li>设备标识码（nodeID）：如 <code>lamp001</code>（4~64 位，字母/数字/下划线/连接符）；</li>
+      <li>设备认证类型：选择<b>密钥</b>，密钥留空由平台自动生成。</li>
+    </ul>
+    <p>注册成功后务必保存 <b>设备 ID（deviceId）</b> 和 <b>密钥（deviceSecret）</b>。</p>
+  </div></div>
+
+  <div class="step"><div class="num">4</div><div class="step-body">
+    <b>查看 MQTT 连接参数</b>
+    <p>进入设备详情页 →「MQTT 连接参数」→「查看」，记录 <code>clientId</code>、<code>username</code>（设备ID）、<code>password</code>（加密后的密钥）、<code>hostname</code>（接入地址）。</p>
+  </div></div>
+</div>
+
+<div class="card">
+  <h2>四、MQTT.fx 连接配置</h2>
+  <div class="step"><div class="num">5</div><div class="step-body">
+    <b>配置鉴权参数</b>
+    <p>打开 MQTT.fx → 单击设置图标 →「User Credentials」，按下表填写后点「Apply」：</p>
+    <table>
+      <tr><th>参数</th><th>填写值</th><th>说明</th></tr>
+      <tr><td>Broker Address</td><td><code>hostname</code></td><td>平台接入地址（域名）。若域名不通，在 cmd 中 <code>ping 域名</code> 取 IP 填入（IP 会变，建议做成可配置）</td></tr>
+      <tr><td>Broker Port</td><td><code>8883</code></td><td>本快速入门采用 8883 安全连接；非加密通道为 1883</td></tr>
+      <tr><td>Client ID</td><td><code>clientId</code></td><td>来自第 4 步</td></tr>
+      <tr><td>User Name</td><td><code>deviceId</code></td><td>即设备 ID</td></tr>
+      <tr><td>Password</td><td><code>加密后的 deviceSecret</code></td><td>来自第 4 步的连接参数，不是原始密钥明文</td></tr>
+    </table>
+  </div></div>
+
+  <div class="step"><div class="num">6</div><div class="step-body">
+    <b>配置 SSL/TLS（8883 必做）</b>
+    <p>切到「SSL/TLS」→ 勾选 <b>Enable SSL/TLS</b> → Protocol 选 <code>TLSv1.2</code> → 在「CA certificate file」中加载对应 <b>Region 与实例版本</b>的证书文件（从华为云「证书资源」页面下载），点「Apply」后「Cancel」退出。</p>
+    <p>返回主界面点 <b>Connect</b>，右上角圆圈变<b>绿色</b>即鉴权成功，同时控制台设备状态变为<b>在线</b>。</p>
+    <div class="warn">⚠ 红灯连接失败按此顺序排查：证书是否匹配 Region → 端口 8883 是否放通 → hostname 是否正确 → Client ID / 用户名 / 密码是否来自「MQTT 连接参数」面板。</div>
+  </div></div>
+</div>
+
+<div class="card">
+  <h2>五、数据上报：上报光照强度 <span class="tag tag-up">设备 → 平台</span></h2>
+  <div class="step"><div class="num">7</div><div class="step-body">
+    <b>Publish 配置</b>
+    <p>MQTT.fx 切到「Publish」页签：</p>
+    <ul>
+      <li>Topic：<code>$oc/devices/{device_id}/sys/properties/report</code></li>
+      <li>QoS：0 或 1 均可（示例用 0/1）</li>
+    </ul>
+    <p>Payload（把 <code>{device_id}</code> 换成真实设备 ID，光照值可自行修改）：</p>
+<pre>{
+  "services": [{
+    "service_id": "BasicData",
+    "properties": {
+      "luminance": 30
+    }
+  }]
+}</pre>
+    <p>单击 <b>Publish</b>。到设备详情页的「设备影子 / 数据上报」中查看，应能看到 <code>BasicData.luminance = 30</code>。</p>
+    <p class="muted">报文结构：<code>services[]</code> 为服务列表；<code>service_id</code> 对应产品模型服务 ID；<code>properties</code> 内字段为模型中定义的属性；可选 <code>eventTime</code>（格式 <code>yyyyMMddTHHmmssZ</code>，如 <code>20261130T145148Z</code>），不带则以平台时间为准。</p>
+  </div></div>
+</div>
+
+<div class="card">
+  <h2>六、云端命令下发：远程开灯 <span class="tag tag-down">平台 → 设备</span></h2>
+  <div class="step"><div class="num">8</div><div class="step-body">
+    <b>MQTT.fx 先订阅命令 Topic</b>
+    <p>切到「Subscribe」页签，输入订阅 Topic 后点「Subscribe」：</p>
+    <p><code>$oc/devices/{device_id}/sys/commands/#</code></p>
+    <p class="muted">用 <code>#</code> 通配 <code>request_id</code>，这样无需预先知道请求 ID 就能收到所有下发命令。</p>
+  </div></div>
+
+  <div class="step"><div class="num">9</div><div class="step-body">
+    <b>控制台下发命令</b>
+    <p>设备详情 →「云端下发」页签 →「命令下发」→ 选择命令 <code>LightControl : Switch</code>，参数 <code>value = ON</code> → 确定。</p>
+    <p class="muted">MQTT 协议设备<b>仅支持同步命令</b>；NB-IoT 设备仅支持异步命令。</p>
+  </div></div>
+
+  <div class="step"><div class="num">10</div><div class="step-body">
+    <b>查看收到的命令</b>
+    <p>MQTT.fx 的 Subscribe 页面会收到消息，实际 Topic 形如 <code>$oc/devices/{device_id}/sys/commands/request_id={request_id}</code>，Payload 为：</p>
+<pre>{
+  "object_device_id": "{device_id}",
+  "service_id": "LightControl",
+  "command_name": "Switch",
+  "paras": {
+    "value": "ON"
+  }
+}</pre>
+    <p>从 Topic 中记下 <code>request_id=</code> 后面的值（第 11 步要用）。</p>
+  </div></div>
+
+  <div class="step"><div class="num">11</div><div class="step-body">
+    <b>回复命令响应（避免控制台超时）</b>
+    <p>切回「Publish」页签，发布响应消息：</p>
+    <ul>
+      <li>Topic：<code>$oc/devices/{device_id}/sys/commands/response/request_id={request_id}</code></li>
+    </ul>
+<pre>{
+  "result_code": 0,
+  "response_name": "COMMAND_RESPONSE",
+  "paras": {
+    "result": "success"
+  }
+}</pre>
+    <p><code>result_code = 0</code> 表示执行成功。发布后控制台该次命令即返回成功响应，不再超时。</p>
+    <div class="note">✅ 若只是一机一密的 MQTT.fx 体验实验，即使不回响应也能在模拟器里看到命令内容；但要让控制台命令调用"成功结束"，必须完成本步骤。</div>
+  </div></div>
+</div>
+
+<div class="card">
+  <h2>七、Topic 与报文速查表</h2>
+  <table>
+    <tr><th>方向</th><th>Topic</th><th>关键字段</th></tr>
+    <tr><td><span class="tag tag-up">上报</span> 属性上报</td><td><code>$oc/devices/{device_id}/sys/properties/report</code></td><td><code>services[].service_id</code>、<code>properties</code></td></tr>
+    <tr><td><span class="tag tag-down">订阅</span> 命令下发</td><td><code>$oc/devices/{device_id}/sys/commands/#</code></td><td><code>command_name</code>、<code>service_id</code>、<code>paras</code></td></tr>
+    <tr><td><span class="tag tag-up">响应</span> 命令响应</td><td><code>$oc/devices/{device_id}/sys/commands/response/request_id={request_id}</code></td><td><code>result_code</code>、<code>response_name</code>、<code>paras</code></td></tr>
+  </table>
+</div>
+
+<div class="card">
+  <h2>八、常见问题</h2>
+  <div class="qa"><b>Q1：MQTT.fx 一直红灯，连接不上？</b><br>依次检查：证书是否与 Region/实例版本匹配、8883 端口是否放通、hostname 是否可用（可 ping 测）、Client ID / User Name / Password 是否取自「MQTT 连接参数」而非手填原始密钥。</div>
+  <div class="qa"><b>Q2：设备连上了但平台显示离线？</b><br>鉴权未真正通过或心跳断开。确认 TLS 已启用且 Protocol 为 TLSv1.2，重新 Connect 并刷新设备列表。</div>
+  <div class="qa"><b>Q3：上报后设备详情页看不到数据？</b><br>检查 Topic 拼写、<code>service_id</code> 是否为 <code>BasicData</code>、属性名是否为 <code>luminance</code>、值类型是否为 int；也可在「设备影子」中核对上报值。</div>
+  <div class="qa"><b>Q4：控制台提示“命令请求超时”？</b><br>同步命令要求设备回响应。按第 11 步用收到的 <code>request_id</code> 发布命令响应即可。</div>
+  <div class="qa"><b>Q5：能只用 1883 端口吗？</b><br>可以，1883 为明文 MQTT，此时不需要配置 CA 证书；但官方文档的快速入门使用 8883 安全连接，推荐按文档操作。</div>
+</div>
+
+<footer>依据华为云 IoTDA 官方文档《MQTT.fx 模拟智慧路灯与平台通信》整理 · 生成于 2026-11-30</footer>
+
+</div>
+</body>
+</html>

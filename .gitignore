@@ -1,0 +1,36 @@
+# ===== 敏感文件：真实华为云密钥，绝不提交 =====
+.env
+.env.greenhouse
+.env.demo
+*.env
+!*.example
+
+# ===== 运行日志 =====
+*.log
+logs/
+
+# ===== Python 缓存 =====
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# ===== 系统/编辑器临时文件 =====
+.DS_Store
+Thumbs.db
+*.tmp
+*.swp
+.idea/
+.vscode/
+
+# ===== 证书私钥（如有）=====
+*.key
+*.pem
+certs/
+
+# ===== 编译中间产物 =====
+*.o
+*.obj
+build/
+out/
